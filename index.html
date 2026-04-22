@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Swipe + Check Animation</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial;}
+
+body{
+background:#0b0c10;
+color:#fff;
+overflow:hidden;
+}
+
+.hero{
+text-align:center;
+padding:20px;
+}
+
+.deck{
+height:420px;
+display:flex;
+justify-content:center;
+align-items:center;
+position:relative;
+touch-action:none;
+}
+
+.card{
+position:absolute;
+width:85%;
+max-width:340px;
+height:380px;
+background:rgba(255,255,255,0.08);
+backdrop-filter:blur(16px);
+border-radius:22px;
+padding:16px;
+will-change: transform;
+}
+
+.card img{
+width:100%;
+height:200px;
+object-fit:contain;
+}
+
+.title{font-size:18px;margin-top:10px;}
+.desc{font-size:12px;opacity:.7;margin-top:5px;}
+
+.left{transform:translateX(-120px) scale(.9);opacity:.4;}
+.right{transform:translateX(120px) scale(.9);opacity:.4;}
+.top{z-index:3;}
+
+/* MENU */
+.menu{
+position:fixed;
+inset:0;
+display:none;
+background:rgba(0,0,0,.75);
+align-items:center;
+justify-content:center;
+z-index:50;
+}
+
+.box{
+width:320px;
+background:#12141a;
+padding:20px;
+border-radius:16px;
+text-align:center;
+position:relative;
+overflow:hidden;
+}
+
+.color,.mem{
+cursor:pointer;
+}
+
+.color{
+width:40px;height:40px;
+border-radius:10px;
+display:inline-block;
+margin:5px;
+border:2px solid transparent;
+}
+
+.mem{
+display:block;
+margin:8px auto;
+padding:10px;
+background:#2a2d35;
+border-radius:10px;
+}
+
+.active{
+border:2px solid #fff !important;
+background:#2ecc71 !important;
+color:#000;
+}
+
+/* CHECK ANIMATION */
+.check-anim{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%) scale(0);
+font-size:60px;
+opacity:0;
+transition:transform .6s cubic-bezier(.2,.9,.2,1), opacity .3s;
+}
+
+.check-anim.show{
+transform:translate(-50%,-50%) scale(2.2);
+opacity:1;
+}
+</style>
+</head>
+
+<body>
+
+<div class="hero">Swipe Flow + Animated Check</div>
+
+<div class="deck" id="deck"></div>
+
+<!-- MENU -->
+<div class="menu" id="menu">
+<div class="box">
+
+<div id="checkAnim" class="check-anim">✔</div>
+
+<h3 id="title"></h3>
+
+<h4>Colors</h4>
+<div>
+<div class="color" style="background:#ff3b3b" onclick="selectColor(this)"></div>
+<div class="color" style="background:#ffd60a" onclick="selectColor(this)"></div>
+<div class="color" style="background:#2ecc71" onclick="selectColor(this)"></div>
+<div class="color" style="background:#0a84ff" onclick="selectColor(this)"></div>
+</div>
+
+<h4>Memory</h4>
+<div>
+<div class="mem" onclick="selectMem(this)">8GB</div>
+<div class="mem" onclick="selectMem(this)">16GB</div>
+<div class="mem" onclick="selectMem(this)">32GB</div>
+</div>
+
+<br>
+<button onclick="confirm()" style="padding:10px 20px;border-radius:10px;background:#2ecc71;border:none;font-weight:bold;cursor:pointer;">
+Confirm
+</button>
+
+</div>
+</div>
+
+<script>
+const data=[
+{img:"https://i.ibb.co/8gGZ18Lx/Mac-Book-Neo-Blue-Hero-removebg-preview.png",title:"Neo Blue"},
+{img:"https://i.ibb.co/1SSqsst/Zt-Wibt-URQb-JX8-Fbd-Fq-Jd-HU-removebg-preview.png",title:"Neo Silver"},
+{img:"https://i.ibb.co/0pqYhY5B/Apple-Mac-Book-Neo-blush-260304-big-jpg-large-removebg-preview.png",title:"Neo Blush"},
+{img:"https://i.ibb.co/TqPZxPQF/macbook-neo-color-select-202603-indigo-256gb-FMT-WHH-removebg-preview.png",title:"Neo Indigo"}
+];
+
+let index=0;
+let menuOpen=false;
+let isAnimating=false;
+
+const deck=document.getElementById("deck");
+
+function render(){
+if(menuOpen) return;
+
+deck.innerHTML="";
+
+let left=(index-1+data.length)%data.length;
+let right=(index+1)%data.length;
+
+make(data[left],"left");
+make(data[index],"top");
+make(data[right],"right");
+}
+
+function make(item,cls){
+const el=document.createElement("div");
+el.className="card "+cls;
+
+el.innerHTML=`
+<img src="${item.img}">
+<div class="title">${item.title}</div>
+<div class="desc">Swipe or select</div>
+`;
+
+if(cls==="top") addSwipe(el);
+
+deck.appendChild(el);
+}
+
+/* SWIPE */
+function addSwipe(card){
+
+let startX=0;
+let dx=0;
+let active=false;
+
+card.addEventListener("pointerdown",(e)=>{
+if(menuOpen || isAnimating) return;
+
+startX=e.clientX;
+active=true;
+card.setPointerCapture(e.pointerId);
+});
+
+card.addEventListener("pointermove",(e)=>{
+if(!active) return;
+
+dx=e.clientX-startX;
+card.style.transition="none";
+card.style.transform=`translateX(${dx}px) rotate(${dx/12}deg)`;
+});
+
+card.addEventListener("pointerup",()=>{
+
+active=false;
+
+if(dx>120){
+flyRight(card);
+}
+else if(dx<-120){
+flyLeft(card);
+}
+else{
+reset(card);
+}
+
+dx=0;
+});
+}
+
+function reset(card){
+card.style.transition="transform .25s ease";
+card.style.transform="translateX(0) rotate(0)";
+}
+
+/* LEFT */
+function flyLeft(card){
+isAnimating=true;
+
+card.style.transition="transform .6s ease, opacity .4s";
+card.style.transform=`translateX(-1200px) rotate(-45deg)`;
+card.style.opacity="0";
+
+setTimeout(()=>{
+index=(index+1)%data.length;
+isAnimating=false;
+render();
+},500);
+}
+
+/* RIGHT → MENU */
+function flyRight(card){
+isAnimating=true;
+
+card.style.transition="transform .6s ease, opacity .4s";
+card.style.transform=`translateX(1200px) rotate(45deg)`;
+card.style.opacity="0";
+
+setTimeout(()=>{
+menuOpen=true;
+openMenu(data[index]);
+},500);
+}
+
+/* MENU */
+function openMenu(item){
+document.getElementById("menu").style.display="flex";
+document.getElementById("title").innerText=item.title;
+}
+
+/* SELECT */
+function selectColor(el){
+document.querySelectorAll(".color").forEach(c=>c.classList.remove("active"));
+el.classList.add("active");
+}
+
+function selectMem(el){
+document.querySelectorAll(".mem").forEach(m=>m.classList.remove("active"));
+el.classList.add("active");
+}
+
+/* CONFIRM + CHECK ANIMATION */
+function confirm(){
+
+const check=document.getElementById("checkAnim");
+check.classList.add("show");
+
+/* after animation */
+setTimeout(()=>{
+menuOpen=false;
+document.getElementById("menu").style.display="none";
+check.classList.remove("show");
+render();
+},800);
+}
+
+render();
+</script>
+
+</body>
+</html>
